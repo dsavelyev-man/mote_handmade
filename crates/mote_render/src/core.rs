@@ -7,11 +7,16 @@ use wgpu::{
 };
 use winit::window::Window;
 
-use crate::builders::{
-    adapter::AdapterBuilder,
-    device::DeviceBuilder,
-    instance::InstanceBuilder,
-    surface_config::{self, SurfaceConfigBuilder},
+use crate::{
+    build_in_shaders::basic::BASIC_SHADER,
+    builders::{
+        adapter::AdapterBuilder,
+        device::DeviceBuilder,
+        instance::InstanceBuilder,
+        pipeline::PipelineBuilder,
+        pipeline_layout::PipelineLayoutBuilder,
+        surface_config::{self, SurfaceConfigBuilder},
+    },
 };
 
 pub struct Core {
@@ -21,6 +26,7 @@ pub struct Core {
     queue: Queue,
     is_surface_configured: bool,
     window: Arc<Window>,
+    render_pipeline: wgpu::RenderPipeline,
 }
 
 impl Core {
@@ -44,6 +50,13 @@ impl Core {
             surface_caps,
         );
 
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("Shader"),
+            source: wgpu::ShaderSource::Wgsl(BASIC_SHADER.into()),
+        });
+        let pipeline_layout = PipelineLayoutBuilder::new().build(&device);
+        let pipeline =
+            PipelineBuilder::new().build(&device, pipeline_layout, shader, &surface_config);
         Ok(Self {
             device,
             surface,
@@ -51,6 +64,7 @@ impl Core {
             queue,
             is_surface_configured: false,
             window,
+            render_pipeline: pipeline,
         })
     }
 
@@ -96,7 +110,7 @@ impl Core {
                 });
 
         {
-            let _render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("Render Pass"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &view,
@@ -117,6 +131,9 @@ impl Core {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
+
+            render_pass.set_pipeline(&self.render_pipeline); // 2.
+            render_pass.draw(0..3, 0..1); // 3.
         }
 
         self.queue.submit(std::iter::once(encoder.finish()));

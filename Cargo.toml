@@ -8,4 +8,5 @@ resolver = "3"
 members = ["crates/*"]
 
 [dependencies]
+bevy_ecs = "0.20.1"
 mote = { version = "0.1.0", path = "./crates/mote" }
