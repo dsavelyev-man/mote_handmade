@@ -1,0 +1,9 @@
+[package]
+name = "mote_render"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+wgpu = "30.0"
+winit = { version = "0.30", features = ["android-native-activity"] }
+anyhow = "1.0"
