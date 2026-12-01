@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use anyhow::Ok;
+use bevy_ecs::world::{self, World};
 use wgpu::{
     Color, Device, Operations, Queue, Surface, SurfaceConfiguration, TextureViewDescriptor,
     naga::CooperativeRole::A,
@@ -8,6 +9,7 @@ use wgpu::{
 use winit::window::Window;
 
 use crate::{
+    backgroud_color::BackgroundColor,
     build_in_shaders::basic::BASIC_SHADER,
     builders::{
         adapter::AdapterBuilder,
@@ -77,7 +79,7 @@ impl Core {
         }
     }
 
-    pub fn render(&mut self) -> anyhow::Result<()> {
+    pub fn render(&mut self, world: &World) -> anyhow::Result<()> {
         if !self.is_surface_configured {
             return Ok(());
         }
@@ -117,11 +119,9 @@ impl Core {
                     depth_slice: None,
                     resolve_target: None,
                     ops: Operations {
-                        load: wgpu::LoadOp::Clear(Color {
-                            r: 1.0,
-                            g: 1.0,
-                            b: 1.0,
-                            a: 1.0,
+                        load: wgpu::LoadOp::Clear(match BackgroundColor::extract(world) {
+                            Some(v) => v.color.to_wgpu(),
+                            None => Color::BLACK,
                         }),
                         store: wgpu::StoreOp::Store,
                     },

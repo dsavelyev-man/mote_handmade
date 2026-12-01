@@ -1,1 +1,1 @@
-pub use mote_app::App;
+pub use mote_app::*;

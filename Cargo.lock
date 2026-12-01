@@ -1164,6 +1164,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "mote_codegen"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "mote_core"
 version = "0.1.0"
 dependencies = [
@@ -1176,6 +1185,8 @@ name = "mote_render"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "bevy_ecs",
+ "mote_codegen",
  "wgpu",
  "winit",
 ]

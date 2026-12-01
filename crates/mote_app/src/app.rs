@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use anyhow::Ok;
+use bevy_ecs::{resource::Resource, world::World};
 use winit::{
     application::ApplicationHandler,
     event::*,
@@ -15,6 +16,7 @@ pub struct App {
     #[cfg(target_arch = "wasm32")]
     proxy: Option<winit::event_loop::EventLoopProxy<State>>,
     state: Option<State>,
+    world: World,
 }
 
 impl App {
@@ -23,9 +25,16 @@ impl App {
         let proxy = Some(event_loop.create_proxy());
         Self {
             state: None,
+            world: World::new(),
             #[cfg(target_arch = "wasm32")]
             proxy,
         }
+    }
+
+    #[inline]
+    #[track_caller]
+    pub fn insert_resource<R: Resource>(&mut self, value: R) {
+        self.world.insert_resource(value)
     }
 
     pub fn run(&mut self) -> anyhow::Result<()> {
@@ -114,7 +123,7 @@ impl ApplicationHandler<State> for App {
             WindowEvent::RedrawRequested => {
                 state.update();
 
-                match state.render() {
+                match state.render(&self.world) {
                     anyhow::Result::Ok(_) => {}
                     anyhow::Result::Err(e) => {
                         log::error!("{e}");

@@ -7,3 +7,5 @@ edition = "2024"
 wgpu = "30.0"
 winit = { version = "0.30", features = ["android-native-activity"] }
 anyhow = "1.0"
+mote_codegen = { version = "0.1.0", path = "../mote_codegen" }
+bevy_ecs = "0.20.1"
