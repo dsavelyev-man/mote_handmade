@@ -3,8 +3,8 @@ use std::sync::Arc;
 use anyhow::Ok;
 use bevy_ecs::world::{self, World};
 use wgpu::{
-    Color, Device, Operations, Queue, Surface, SurfaceConfiguration, TextureViewDescriptor,
-    naga::CooperativeRole::A,
+    Buffer, BufferUsages, Color, Device, Operations, Queue, Surface, SurfaceConfiguration,
+    TextureViewDescriptor, naga::CooperativeRole::A,
 };
 use winit::window::Window;
 
@@ -13,12 +13,15 @@ use crate::{
     build_in_shaders::basic::BASIC_SHADER,
     builders::{
         adapter::AdapterBuilder,
+        buffer::BufferBuilder,
         device::DeviceBuilder,
         instance::InstanceBuilder,
         pipeline::PipelineBuilder,
         pipeline_layout::PipelineLayoutBuilder,
         surface_config::{self, SurfaceConfigBuilder},
+        vertex_buffer_layout::VertexBufferLayoutBuilder,
     },
+    common::vertex::{Mesh, Vertex},
 };
 
 pub struct Core {
@@ -29,6 +32,8 @@ pub struct Core {
     is_surface_configured: bool,
     window: Arc<Window>,
     render_pipeline: wgpu::RenderPipeline,
+    vertex_buffer: Buffer,
+    num_vertices: u32,
 }
 
 impl Core {
@@ -57,8 +62,20 @@ impl Core {
             source: wgpu::ShaderSource::Wgsl(BASIC_SHADER.into()),
         });
         let pipeline_layout = PipelineLayoutBuilder::new().build(&device);
-        let pipeline =
-            PipelineBuilder::new().build(&device, pipeline_layout, shader, &surface_config);
+        let pipeline = PipelineBuilder::new().build(
+            &device,
+            pipeline_layout,
+            shader,
+            &surface_config,
+            &[Some(
+                VertexBufferLayoutBuilder::new().build::<Vertex>(wgpu::VertexStepMode::Vertex),
+            )],
+        );
+
+        let mesh = Mesh::new();
+        let vertex_buffer = BufferBuilder::vbo(&device, bytemuck::cast_slice(mesh.get_vertices()));
+        let num_vertices = mesh.get_vertices().len() as u32;
+
         Ok(Self {
             device,
             surface,
@@ -67,6 +84,8 @@ impl Core {
             is_surface_configured: false,
             window,
             render_pipeline: pipeline,
+            vertex_buffer,
+            num_vertices,
         })
     }
 
@@ -132,8 +151,9 @@ impl Core {
                 multiview_mask: None,
             });
 
-            render_pass.set_pipeline(&self.render_pipeline); // 2.
-            render_pass.draw(0..3, 0..1); // 3.
+            render_pass.set_pipeline(&self.render_pipeline);
+            render_pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
+            render_pass.draw(0..self.num_vertices, 0..1);
         }
 
         self.queue.submit(std::iter::once(encoder.finish()));

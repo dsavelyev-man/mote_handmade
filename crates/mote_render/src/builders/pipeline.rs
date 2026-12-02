@@ -1,6 +1,6 @@
-use wgpu::{Device, PipelineLayout, RenderPipeline, ShaderModule, SurfaceConfiguration};
-
-use crate::builders::surface_config;
+use wgpu::{
+    Device, PipelineLayout, RenderPipeline, ShaderModule, SurfaceConfiguration, VertexBufferLayout,
+};
 
 pub struct PipelineBuilder {}
 
@@ -9,20 +9,21 @@ impl PipelineBuilder {
         Self {}
     }
 
-    pub fn build(
+    pub fn build<'a>(
         &self,
         device: &Device,
         render_pipeline_layout: PipelineLayout,
         shader: ShaderModule,
         surface_config: &SurfaceConfiguration,
+        vertex_state_buffers: &'a [Option<VertexBufferLayout<'a>>],
     ) -> RenderPipeline {
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Render Pipeline"),
             layout: Some(&render_pipeline_layout),
             vertex: wgpu::VertexState {
                 module: &shader,
-                entry_point: Some("vs_main"), // 1.
-                buffers: &[],                 // 2.
+                entry_point: Some("vs_main"),  // 1.
+                buffers: vertex_state_buffers, // 2.
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
             },
             fragment: Some(wgpu::FragmentState {
