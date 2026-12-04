@@ -13,7 +13,7 @@ impl PipelineBuilder {
         &self,
         device: &Device,
         render_pipeline_layout: PipelineLayout,
-        shader: ShaderModule,
+        shader: &ShaderModule,
         surface_config: &SurfaceConfiguration,
         vertex_state_buffers: &'a [Option<VertexBufferLayout<'a>>],
     ) -> RenderPipeline {

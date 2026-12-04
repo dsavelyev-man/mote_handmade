@@ -1,4 +1,4 @@
-use mote::{App, Color, backgroud_color::BackgroundColor};
+use mote::{App, Color, Mesh, backgroud_color::BackgroundColor};
 
 fn main() {
     let mut app = App::new();
@@ -6,5 +6,8 @@ fn main() {
     app.insert_resource(BackgroundColor {
         color: Color::from_rgb(0.0, 0.0, 0.0),
     });
+    app.spawn(Mesh::new());
+
+    app.spawn(Mesh::new2());
     app.run();
 }

@@ -1,4 +1,5 @@
 mod app;
+pub mod resources;
 mod state;
 
 pub use app::*;

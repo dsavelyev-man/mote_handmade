@@ -1,7 +1,13 @@
 use std::sync::Arc;
 
 use anyhow::Ok;
-use bevy_ecs::{resource::Resource, world::World};
+use bevy_ecs::{
+    bundle::Bundle,
+    change_detection::MaybeLocation,
+    resource::Resource,
+    world::{EntityWorldMut, World},
+};
+use mote_render::Materials;
 use winit::{
     application::ApplicationHandler,
     event::*,
@@ -11,6 +17,7 @@ use winit::{
 };
 
 use crate::State;
+use crate::resources::Input;
 
 pub struct App {
     #[cfg(target_arch = "wasm32")]
@@ -23,9 +30,12 @@ impl App {
     pub fn new(#[cfg(target_arch = "wasm32")] event_loop: &EventLoop<State>) -> Self {
         #[cfg(target_arch = "wasm32")]
         let proxy = Some(event_loop.create_proxy());
+        let mut world = World::new();
+        world.insert_resource(Input::default());
+        world.insert_resource(Materials::new());
         Self {
             state: None,
-            world: World::new(),
+            world,
             #[cfg(target_arch = "wasm32")]
             proxy,
         }
@@ -35,6 +45,11 @@ impl App {
     #[track_caller]
     pub fn insert_resource<R: Resource>(&mut self, value: R) {
         self.world.insert_resource(value)
+    }
+
+    #[track_caller]
+    pub fn spawn<B: Bundle>(&mut self, bundle: B) -> EntityWorldMut<'_> {
+        self.world.spawn(bundle)
     }
 
     pub fn run(&mut self) -> anyhow::Result<()> {
@@ -69,7 +84,7 @@ impl ApplicationHandler<State> for App {
         {
             // If we are not on web we can use pollster to
             // await the window creation
-            self.state = Some(pollster::block_on(State::new(window)).unwrap());
+            self.state = Some(pollster::block_on(State::new(window, &mut self.world)).unwrap());
         }
 
         #[cfg(target_arch = "wasm32")]
@@ -117,6 +132,10 @@ impl ApplicationHandler<State> for App {
             None => return,
         };
 
+        self.world
+            .resource_mut::<Input>()
+            .handle_window_event(&event);
+
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(size) => state.resize(size.width, size.height),
@@ -130,6 +149,8 @@ impl ApplicationHandler<State> for App {
                         event_loop.exit();
                     }
                 }
+
+                self.world.resource_mut::<Input>().end_frame();
             }
             WindowEvent::KeyboardInput {
                 event:

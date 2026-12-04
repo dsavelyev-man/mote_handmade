@@ -3,22 +3,18 @@ use std::sync::Arc;
 use anyhow::Ok;
 use bevy_ecs::world::{self, World};
 use wgpu::{
-    Buffer, BufferUsages, Color, Device, Operations, Queue, Surface, SurfaceConfiguration,
-    TextureViewDescriptor, naga::CooperativeRole::A,
+    Buffer, Color, Device, Operations, Queue, Surface, SurfaceConfiguration, TextureViewDescriptor,
 };
 use winit::window::Window;
 
 use crate::{
+    GpuMaterials, WeslShader,
     backgroud_color::BackgroundColor,
-    build_in_shaders::basic::BASIC_SHADER,
+    build_in_shaders::default_shader::DefaultShader,
     builders::{
-        adapter::AdapterBuilder,
-        buffer::BufferBuilder,
-        device::DeviceBuilder,
-        instance::InstanceBuilder,
-        pipeline::PipelineBuilder,
-        pipeline_layout::PipelineLayoutBuilder,
-        surface_config::{self, SurfaceConfigBuilder},
+        adapter::AdapterBuilder, buffer::BufferBuilder, device::DeviceBuilder,
+        instance::InstanceBuilder, pipeline::PipelineBuilder,
+        pipeline_layout::PipelineLayoutBuilder, surface_config::SurfaceConfigBuilder,
         vertex_buffer_layout::VertexBufferLayoutBuilder,
     },
     common::vertex::{Mesh, Vertex},
@@ -33,11 +29,14 @@ pub struct Core {
     window: Arc<Window>,
     render_pipeline: wgpu::RenderPipeline,
     vertex_buffer: Buffer,
-    num_vertices: u32,
+    index_buffer: Buffer,
+    vertex_count: u32,
+    index_count: u32,
+    gpu_materials: GpuMaterials,
 }
 
 impl Core {
-    pub async fn new(window: Arc<Window>) -> anyhow::Result<Core> {
+    pub async fn new(window: Arc<Window>, world: &mut World) -> anyhow::Result<Core> {
         let size = window.inner_size();
 
         let instance = InstanceBuilder::new().build();
@@ -57,24 +56,30 @@ impl Core {
             surface_caps,
         );
 
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("Shader"),
-            source: wgpu::ShaderSource::Wgsl(BASIC_SHADER.into()),
-        });
-        let pipeline_layout = PipelineLayoutBuilder::new().build(&device);
-        let pipeline = PipelineBuilder::new().build(
+        let mut gpu_materials = GpuMaterials::new();
+
+        // let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        //     label: Some("Shader"),
+        //     source: wgpu::ShaderSource::Wgsl(BASIC_SHADER.into()),
+        // });
+        // let pipeline_layout = PipelineLayoutBuilder::new().build(&device);
+        // let pipeline = PipelineBuilder::new().build(
+        //     &device,
+        //     pipeline_layout,
+        //     &shader,
+        //     &surface_config,
+        //     &[Some(
+        //         VertexBufferLayoutBuilder::new().build::<Vertex>(wgpu::VertexStepMode::Vertex),
+        //     )],
+        // );
+        let render_pipeline = DefaultShader::new().create_render_pipeline(
+            &mut gpu_materials,
             &device,
-            pipeline_layout,
-            shader,
             &surface_config,
-            &[Some(
-                VertexBufferLayoutBuilder::new().build::<Vertex>(wgpu::VertexStepMode::Vertex),
-            )],
         );
 
-        let mesh = Mesh::new();
-        let vertex_buffer = BufferBuilder::vbo(&device, bytemuck::cast_slice(mesh.get_vertices()));
-        let num_vertices = mesh.get_vertices().len() as u32;
+        let (vertex_buffer, index_buffer, vertex_count, index_count) =
+            Self::create_vbo_ibo_buffers(&device, world);
 
         Ok(Self {
             device,
@@ -83,9 +88,12 @@ impl Core {
             queue,
             is_surface_configured: false,
             window,
-            render_pipeline: pipeline,
+            render_pipeline,
             vertex_buffer,
-            num_vertices,
+            index_buffer,
+            vertex_count,
+            index_count,
+            gpu_materials: gpu_materials,
         })
     }
 
@@ -96,6 +104,34 @@ impl Core {
             self.surface.configure(&self.device, &self.surface_config);
             self.is_surface_configured = true;
         }
+    }
+
+    pub fn create_vbo_ibo_buffers(
+        device: &Device,
+        world: &mut World,
+    ) -> (Buffer, Buffer, u32, u32) {
+        let mut meshes = world.query::<&Mesh>();
+        let mut contents_vert: Vec<Vertex> = vec![];
+        let mut contents_indices: Vec<u16> = vec![];
+
+        for mesh in meshes.iter_mut(world) {
+            // Each mesh's indices are relative to its own vertices, so shift them
+            // by the number of vertices already in the combined buffer.
+            let base = contents_vert.len() as u16;
+            contents_vert.extend_from_slice(mesh.get_vertices());
+            contents_indices.extend(mesh.get_indices().iter().map(|i| i + base));
+        }
+
+        let vertex_buffer = BufferBuilder::vbo(&device, bytemuck::cast_slice(&contents_vert));
+        let index_buffer = BufferBuilder::ibo(&device, bytemuck::cast_slice(&contents_indices));
+
+        println!("{:?}", contents_vert.len());
+        (
+            vertex_buffer,
+            index_buffer,
+            contents_vert.len() as u32,
+            contents_indices.len() as u32,
+        )
     }
 
     pub fn render(&mut self, world: &World) -> anyhow::Result<()> {
@@ -153,7 +189,8 @@ impl Core {
 
             render_pass.set_pipeline(&self.render_pipeline);
             render_pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
-            render_pass.draw(0..self.num_vertices, 0..1);
+            render_pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint16);
+            render_pass.draw_indexed(0..self.index_count, 0, 0..1);
         }
 
         self.queue.submit(std::iter::once(encoder.finish()));

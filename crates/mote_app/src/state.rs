@@ -14,8 +14,8 @@ pub struct State {
 }
 
 impl State {
-    pub async fn new(window: Arc<Window>) -> anyhow::Result<Self> {
-        let core: Core = Core::new(window.clone()).await?;
+    pub async fn new(window: Arc<Window>, world: &mut World) -> anyhow::Result<Self> {
+        let core: Core = Core::new(window.clone(), world).await?;
         Ok(Self { window, core })
     }
 

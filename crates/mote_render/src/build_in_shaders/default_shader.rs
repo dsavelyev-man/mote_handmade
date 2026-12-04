@@ -1,4 +1,18 @@
-pub const BASIC_SHADER: &'static str = r#"
+use crate::WeslShader;
+
+pub struct DefaultShader;
+
+impl WeslShader for DefaultShader {
+    fn new() -> Self {
+        DefaultShader
+    }
+
+    fn file_path(&self) -> Option<&'static str> {
+        None
+    }
+
+    fn to_wgsl(&self) -> &'static str {
+        r#"
 // Vertex shader
 
 struct VertexInput {
@@ -27,5 +41,10 @@ fn vs_main(
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     return vec4<f32>(in.color, 1.0);
 }
+        "#
+    }
 
-"#;
+    fn get_name(&self) -> &'static str {
+        "DefaultShader"
+    }
+}
